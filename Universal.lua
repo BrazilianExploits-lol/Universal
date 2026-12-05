@@ -1,5 +1,5 @@
 --[[
-    BRAZILIAN EXPLOITS - ULTIMATE UNIVERSAL HUB (18 TABS / 65+ FEATURES)
+    BRAZILIAN EXPLOITS - MEGA UNIVERSAL HUB (15 TABS / 55+ FEATURES)
     Author: NILLGHOST300
     Group: BRAZILIAN STUDIO 26 (ID: 398829152)
 ]]
@@ -75,7 +75,7 @@ local function IsUserInGroup()
 end
 
 -- ==========================================
--- GLOBAL STATE (65+ FEATURES)
+-- GLOBAL STATE (55+ FEATURES)
 -- ==========================================
 local State = {
     -- Movement
@@ -89,7 +89,6 @@ local State = {
     BunnyHop = false,
     SpinBot = false,
     SpinSpeed = 25,
-    AutoSprint = false,
 
     -- Pro Movement
     FlyEnabled = false,
@@ -100,7 +99,6 @@ local State = {
     ClickTP = false,
     AntiVoid = false,
     SpiderClimb = false,
-    AirWalk = false,
 
     -- Combat & Aimbot
     AimbotEnabled = false,
@@ -108,7 +106,7 @@ local State = {
     AimbotFOV = 140,
     ShowAimFOV = true,
     AimPart = "Head",
-    AimPriority = "FOV",
+    AimPriority = "FOV", -- "FOV", "LowHP", "Closest3D"
     AimTeamCheck = true,
     AimWallCheck = false,
     Triggerbot = false,
@@ -117,10 +115,9 @@ local State = {
     HitboxTransparency = 0.72,
     AutoClick = false,
 
-    -- ESP & Radar
+    -- ESP
     ESPEnabled = false,
     ESPColor = Color3.fromRGB(255, 45, 85),
-    RainbowESP = false,
     ESPBox = false,
     ESPCornerBox = false,
     ESPSkeleton = false,
@@ -132,8 +129,6 @@ local State = {
     ESPTeamCheck = false,
     ESPTools = false,
     Radar2D = false,
-    RadarScale = 0.45,
-    CenterCrosshair = false,
 
     -- Camera & World
     FOVEnabled = false,
@@ -143,7 +138,6 @@ local State = {
     ShoulderCam = false,
     Fullbright = false,
     NightVision = false,
-    RedAlertTint = false,
     NoFog = false,
     TimeLock = false,
     ClockTime = 14,
@@ -155,7 +149,6 @@ local State = {
     Waypoint1 = nil,
     Waypoint2 = nil,
     Waypoint3 = nil,
-    Waypoint4 = nil,
 
     -- Players & Troll
     SelectedPlayer = nil,
@@ -170,12 +163,9 @@ local State = {
     AutoClickDetector = false,
     AutoRespawn = false,
 
-    -- Character & Bots
+    -- Character
     HoverFloat = false,
     HoverHeight = 4,
-    AutoWalkBot = false,
-    AutoStrafeBot = false,
-    RandomJumpBot = false,
 
     -- Server & Utils
     AntiAFK = true,
@@ -183,10 +173,10 @@ local State = {
 }
 
 -- ==========================================
--- 2D OVERLAY (FOV, CROSSHAIR, BOX, HP BAR, SKELETON, TRACERS, RADAR)
+-- 2D OVERLAY (FOV, BOX, HP BAR, SKELETON, TRACERS, RADAR)
 -- ==========================================
 local OverlayGui = Instance.new("ScreenGui")
-OverlayGui.Name = "BE_UltimateOverlay"
+OverlayGui.Name = "BE_MegaOverlay"
 OverlayGui.ResetOnSpawn = false
 OverlayGui.IgnoreGuiInset = true
 pcall(function() OverlayGui.Parent = game:GetService("CoreGui") end)
@@ -208,23 +198,11 @@ local FOVCorner = Instance.new("UICorner")
 FOVCorner.CornerRadius = UDim.new(1, 0)
 FOVCorner.Parent = FOVCircle
 
-local CrosshairDot = Instance.new("Frame")
-CrosshairDot.Name = "CenterCrosshair"
-CrosshairDot.Size = UDim2.fromOffset(6, 6)
-CrosshairDot.AnchorPoint = Vector2.new(0.5, 0.5)
-CrosshairDot.BackgroundColor3 = Color3.fromRGB(0, 255, 130)
-CrosshairDot.BorderSizePixel = 0
-CrosshairDot.Visible = false
-CrosshairDot.Parent = OverlayGui
-
-local CrosshairCorner = Instance.new("UICorner")
-CrosshairCorner.CornerRadius = UDim.new(1, 0)
-CrosshairCorner.Parent = CrosshairDot
-
+-- 2D Radar Frame
 local RadarFrame = Instance.new("Frame")
 RadarFrame.Name = "Radar2DFrame"
-RadarFrame.Size = UDim2.fromOffset(128, 128)
-RadarFrame.Position = UDim2.new(1, -144, 0, 20)
+RadarFrame.Size = UDim2.fromOffset(124, 124)
+RadarFrame.Position = UDim2.new(1, -140, 0, 20)
 RadarFrame.BackgroundColor3 = Color3.fromRGB(15, 18, 24)
 RadarFrame.BackgroundTransparency = 0.25
 RadarFrame.Visible = false
@@ -263,15 +241,6 @@ local ESPFolder = Instance.new("Folder")
 ESPFolder.Name = "BE_ESP_Holder"
 pcall(function() ESPFolder.Parent = game:GetService("CoreGui") end)
 if not ESPFolder.Parent then ESPFolder.Parent = LocalPlayer:WaitForChild("PlayerGui") end
-
--- AirWalk invisible floor part
-local AirFloorPart = Instance.new("Part")
-AirFloorPart.Name = "BE_AirWalkFloor"
-AirFloorPart.Size = Vector3.new(8, 1, 8)
-AirFloorPart.Anchored = true
-AirFloorPart.Transparency = 1
-AirFloorPart.CanCollide = false
-AirFloorPart.Parent = Workspace
 
 local LinePool, LineIndex = {}, 0
 local function ResetLinePool()
@@ -390,9 +359,9 @@ local function DrawRadarBlip(relX, relZ, color)
         BlipPool[BlipIndex] = blip
     end
 
-    local radius = 56
-    local bx = math.clamp(relX * State.RadarScale, -radius, radius)
-    local by = math.clamp(relZ * State.RadarScale, -radius, radius)
+    local radius = 54
+    local bx = math.clamp(relX * 0.45, -radius, radius)
+    local by = math.clamp(relZ * 0.45, -radius, radius)
     blip.BackgroundColor3 = color
     blip.Position = UDim2.new(0.5, bx, 0.5, by)
     blip.Visible = true
@@ -521,12 +490,16 @@ end
 local function DrawCornerBox2D(x, y, w, h, color)
     local cw = math.min(w * 0.25, 14)
     local ch = math.min(h * 0.25, 14)
+    -- Top Left
     DrawLine2D(Vector2.new(x, y), Vector2.new(x + cw, y), color, 1.8)
     DrawLine2D(Vector2.new(x, y), Vector2.new(x, y + ch), color, 1.8)
+    -- Top Right
     DrawLine2D(Vector2.new(x + w, y), Vector2.new(x + w - cw, y), color, 1.8)
     DrawLine2D(Vector2.new(x + w, y), Vector2.new(x + w, y + ch), color, 1.8)
+    -- Bottom Left
     DrawLine2D(Vector2.new(x, y + h), Vector2.new(x + cw, y + h), color, 1.8)
     DrawLine2D(Vector2.new(x, y + h), Vector2.new(x, y + h - ch), color, 1.8)
+    -- Bottom Right
     DrawLine2D(Vector2.new(x + w, y + h), Vector2.new(x + w - cw, y + h), color, 1.8)
     DrawLine2D(Vector2.new(x + w, y + h), Vector2.new(x + w, y + h - ch), color, 1.8)
 end
@@ -537,19 +510,10 @@ local function UpdateESPAndRadar()
     ResetHPBarPool()
     ResetBlipPool()
 
-    if State.RainbowESP then
-        ApplyESPColor(Color3.fromHSV((tick() * 0.25) % 1, 0.9, 1))
-    end
-
     RadarFrame.Visible = State.Radar2D
     local cam = Workspace.CurrentCamera
     local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
     if not cam then return end
-
-    CrosshairDot.Visible = State.CenterCrosshair
-    if State.CenterCrosshair then
-        CrosshairDot.Position = UDim2.fromOffset(cam.ViewportSize.X * 0.5, cam.ViewportSize.Y * 0.5)
-    end
 
     local bottomCenter = Vector2.new(cam.ViewportSize.X * 0.5, cam.ViewportSize.Y)
 
@@ -600,4 +564,40 @@ local function UpdateESPAndRadar()
                         local boxY = topScr.Y
 
                         if State.ESPBox then
-                          
+                            DrawBox2D(boxX, boxY, boxW, boxH, State.ESPColor)
+                        end
+
+                        if State.ESPCornerBox then
+                            DrawCornerBox2D(boxX, boxY, boxW, boxH, State.ESPColor)
+                        end
+
+                        if State.ESPHealthBar and hum.MaxHealth > 0 then
+                            DrawHealthBar2D(boxX - 7, boxY, boxH, hum.Health / hum.MaxHealth)
+                        end
+
+                        if State.ESPSkeleton then
+                            DrawSkeletonForCharacter(cam, char, State.ESPColor)
+                        end
+
+                        if State.ESPTracers then
+                            DrawLine2D(bottomCenter, Vector2.new(rootScreen.X, botScr.Y), State.ESPColor, 1.5)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+Players.PlayerAdded:Connect(function(plr)
+    plr.CharacterAdded:Connect(function()
+        task.wait(0.5)
+        if State.ESPEnabled or State.ESPTools then RebuildESPVisuals() end
+    end)
+end)
+
+Players.PlayerRemoving:Connect(function()
+    if State.ESPEnabled or State.ESPTools then RebuildESPVisuals() end
+end)
+
+LocalPlayer.CharacterAdded:Connec

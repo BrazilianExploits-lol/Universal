@@ -23,7 +23,8 @@ end
 
 local S = {
 	Spd=false, SpdV=32, Jmp=false, JmpV=75, InfJmp=false, Fly=false, FlyV=65, Noclip=false, ClickTP=false,
-	Aim=false, Smooth=0.22, FOV=140, ShowFOV=true, Part="Head", Team=true, HB=false, HBSize=10,
+	Aim=false, Smooth=0.22, FOV=140, ShowFOV=true, Part="Head", Team=true,
+	HB=false, HBSize=10, HBVis=0.7, HBTeam=true,
 	ESP=false, Col=Color3.fromRGB(255,45,85), Saved=Color3.fromRGB(255,45,85), Rainbow=false, RSpd=0.9,
 	Box=false, Skel=false, HP=true, Name=true, Dist=true, Tracers=false, ESPTeam=false, Target=nil, Fling=false, AFK=true
 }
@@ -165,9 +166,9 @@ local function StepCombat()
 	if S.Aim then local t = BestT(cam); if t then cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(cam.CFrame.Position,t.Position), math.clamp(S.Smooth,0.03,1)) end end
 	if S.HB then
 		for _,p in ipairs(Players:GetPlayers()) do
-			if p~=LP and not SameT(p,S.Team) then
+			if p~=LP and not SameT(p,S.HBTeam) then
 				local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-				if hrp then pcall(function() hrp.Size, hrp.Transparency, hrp.CanCollide = Vector3.one*S.HBSize, 0.7, false end) end
+				if hrp then pcall(function() hrp.Size, hrp.Transparency, hrp.CanCollide = Vector3.one*S.HBSize, S.HBVis, false end) end
 			end
 		end
 	end
@@ -222,7 +223,10 @@ local function Build()
 	c:Toggle({Title="Aimbot",Value=false,Callback=function(v) S.Aim=v end}); c:Dropdown({Title="Part",Values={"Head","HumanoidRootPart"},Callback=function(v) S.Part=tostring(v) end})
 	c:Slider({Title="Smoothness",Min=0.05,Max=1,Default=0.22,Rounding=2,Callback=function(v) S.Smooth=v end}); c:Slider({Title="FOV",Min=40,Max=350,Default=140,Rounding=0,Callback=function(v) S.FOV=v end})
 	c:Toggle({Title="Show FOV",Value=true,Callback=function(v) S.ShowFOV=v end}); c:Toggle({Title="Team Check",Value=true,Callback=function(v) S.Team=v end})
-	c:Toggle({Title="Hitbox",Value=false,Callback=function(v) S.HB=v end}); c:Slider({Title="Size",Min=4,Max=30,Default=10,Rounding=0,Callback=function(v) S.HBSize=v end})
+
+	local hb = Win:Tab({Title="Hitbox",Icon="box"})
+	hb:Toggle({Title="Hitbox Expander",Value=false,Callback=function(v) S.HB=v end}); hb:Slider({Title="Size",Min=4,Max=30,Default=10,Rounding=0,Callback=function(v) S.HBSize=v end})
+	hb:Slider({Title="Transparency",Min=0,Max=1,Default=0.7,Rounding=2,Callback=function(v) S.HBVis=v end}); hb:Toggle({Title="Team Check",Value=true,Callback=function(v) S.HBTeam=v end})
 
 	local e = Win:Tab({Title="ESP",Icon="scan"})
 	e:Toggle({Title="ESP Players",Value=false,Callback=function(v) S.ESP=v; RebuildESP(); if not v then ClrPool() end end})

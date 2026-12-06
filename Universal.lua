@@ -6,7 +6,6 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 local GroupService = game:GetService("GroupService")
 local TeleportService = game:GetService("TeleportService")
@@ -36,33 +35,25 @@ end
 local WindUI = LoadWindUI()
 if not WindUI then return end
 
-local function Notify(title, content)
-	pcall(function()
-		WindUI:Notify({ Title = tostring(title), Content = tostring(content), Duration = 3 })
-	end)
-end
-
 local function InGroup()
 	local ok, res = pcall(function() return LocalPlayer:IsInGroup(GROUP_ID) end)
 	return ok and res == true
 end
 
 local S = {
-	Speed = false, WalkSpeed = 32, Jump = false, JumpPower = 75, InfJump = false, BHop = false, Spin = false, SpinSpeed = 25,
-	Fly = false, FlySpeed = 65, TPWalk = false, TPWalkSpeed = 45, Noclip = false, ClickTP = false, AntiVoid = false,
-	Aimbot = false, AimSmooth = 0.22, AimFOV = 140, ShowFOV = true, AimPart = "Head", TeamCheck = true, WallCheck = false,
-	Trigger = false, Hitbox = false, HitboxSize = 10, AutoClick = false,
+	Speed = false, WalkSpeed = 32, Jump = false, JumpPower = 75, InfJump = false,
+	Fly = false, FlySpeed = 65, Noclip = false, ClickTP = false,
+	Aimbot = false, AimSmooth = 0.22, AimFOV = 140, ShowFOV = true, AimPart = "Head", TeamCheck = true,
+	Hitbox = false, HitboxSize = 10,
 	ESP = false, ESPColor = Color3.fromRGB(255, 45, 85), SavedColor = Color3.fromRGB(255, 45, 85),
-	RainbowESP = false, RainbowSpeed = 0.75, RainbowSpread = 0.14,
-	ESPBox = false, ESPSkel = false, ESPHPBar = true,
-	ESPName = true, ESPDist = true, ESPHPText = true, ESPTracers = false, ESPTeam = false, ESPTools = false,
-	FOVOn = false, FOV = 95, Fullbright = false, NoFog = false,
-	WP1 = nil, WP2 = nil, Target = nil, Spectate = false, Orbit = false, Fling = false,
-	AFK = true, AntiFling = false, AutoPrompt = false
+	Rainbow = false, RainbowSpeed = 0.9, RainbowSpread = 0.16,
+	ESPBox = false, ESPSkel = false, ESPHP = true,
+	ESPName = true, ESPDist = true, ESPTracers = false, ESPTeam = false,
+	Target = nil, Fling = false, AFK = true
 }
 
 local Gui = Instance.new("ScreenGui")
-Gui.Name = "BE_Overlay"
+Gui.Name = "BE_HubGUI"
 Gui.ResetOnSpawn = false
 Gui.IgnoreGuiInset = true
 pcall(function() Gui.Parent = game:GetService("CoreGui") end)
@@ -155,15 +146,12 @@ local function HPBar2D(x, y, h, ratio)
 	it.BG.Visible = true
 end
 
-local function GetRainbowColor(offset)
-	local hue = ((os.clock() * (S.RainbowSpeed or 0.75)) + (offset or 0)) % 1
-	return Color3.fromHSV(hue, 1, 1)
+local function RainbowAt(off)
+	return Color3.fromHSV(((os.clock() * S.RainbowSpeed) + (off or 0)) % 1, 1, 1)
 end
 
-local function GetTargetColor(idx)
-	if S.RainbowESP then
-		return GetRainbowColor((idx or 0) * (S.RainbowSpread or 0.14))
-	end
+local function ColorFor(idx)
+	if S.Rainbow then return RainbowAt((idx or 0) * S.RainbowSpread) end
 	return S.ESPColor
 end
 
@@ -173,89 +161,54 @@ end
 
 local function RebuildESP()
 	ESPFolder:ClearAllChildren()
-	if S.ESP then
-		local idx = 0
-		for _, p in ipairs(Players:GetPlayers()) do
-			if p ~= LocalPlayer and p.Character and not SameTeam(p, S.ESPTeam) then
-				idx += 1
-				local col = GetTargetColor(idx)
+	if not S.ESP then return end
+	local idx = 0
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= LocalPlayer and p.Character and not SameTeam(p, S.ESPTeam) then
+			idx += 1
+			local col = ColorFor(idx)
+			local hl = Instance.new("Highlight")
+			hl.Adornee = p.Character
+			hl.FillColor = col
+			hl.OutlineColor = S.Rainbow and RainbowAt(idx * S.RainbowSpread + 0.5) or Color3.new(1, 1, 1)
+			hl.FillTransparency = 0.5
+			hl.Parent = ESPFolder
 
-				local hl = Instance.new("Highlight")
-				hl.Adornee = p.Character
-				hl.FillColor = col
-				hl.OutlineColor = S.RainbowESP and GetRainbowColor(idx * 0.14 + 0.5) or Color3.new(1, 1, 1)
-				hl.FillTransparency = 0.55
-				hl.Parent = ESPFolder
+			local head = p.Character:FindFirstChild("Head")
+			if head and (S.ESPName or S.ESPDist) then
+				local bb = Instance.new("BillboardGui")
+				bb.Adornee = head
+				bb.Size = UDim2.fromOffset(170, 32)
+				bb.StudsOffset = Vector3.new(0, 2.6, 0)
+				bb.AlwaysOnTop = true
+				bb.Parent = ESPFolder
 
-				local head = p.Character:FindFirstChild("Head")
-				if head and (S.ESPName or S.ESPDist or S.ESPHPText) then
-					local bb = Instance.new("BillboardGui")
-					bb.Adornee = head
-					bb.Size = UDim2.fromOffset(170, 42)
-					bb.StudsOffset = Vector3.new(0, 2.7, 0)
-					bb.AlwaysOnTop = true
-					bb.Parent = ESPFolder
-
-					local lbl = Instance.new("TextLabel")
-					lbl.Name = "Txt"
-					lbl.Size = UDim2.fromScale(1, 1)
-					lbl.BackgroundTransparency = 1
-					lbl.TextColor3 = col
-					lbl.TextStrokeTransparency = 0.15
-					lbl.Font = Enum.Font.GothamBold
-					lbl.TextSize = 12
-					lbl.TextWrapped = true
-					lbl.Parent = bb
-				end
-			end
-		end
-	end
-	if S.ESPTools then
-		for _, obj in ipairs(Workspace:GetDescendants()) do
-			if obj:IsA("Tool") and not Players:GetPlayerFromCharacter(obj.Parent) then
-				local hl = Instance.new("Highlight")
-				hl.Adornee = obj
-				hl.FillColor = Color3.fromRGB(0, 255, 130)
-				hl.FillTransparency = 0.45
-				hl.Parent = ESPFolder
+				local lbl = Instance.new("TextLabel")
+				lbl.Name = "Txt"
+				lbl.Size = UDim2.fromScale(1, 1)
+				lbl.BackgroundTransparency = 1
+				lbl.TextColor3 = col
+				lbl.TextStrokeTransparency = 0.15
+				lbl.Font = Enum.Font.GothamBold
+				lbl.TextSize = 12
+				lbl.Parent = bb
 			end
 		end
 	end
 end
 
-local function SetESPColor(col, saveAsDefault)
+local function ApplyESPColor(col, save)
 	S.ESPColor = col
-	if saveAsDefault then
-		S.SavedColor = col
-	end
+	if save then S.SavedColor = col end
 	FOVStroke.Color = col
 	local idx = 0
 	for _, it in ipairs(ESPFolder:GetChildren()) do
-		if it:IsA("Highlight") and it.FillColor ~= Color3.fromRGB(0, 255, 130) then
+		if it:IsA("Highlight") then
 			idx += 1
-			it.FillColor = S.RainbowESP and GetRainbowColor(idx * (S.RainbowSpread or 0.14)) or col
-			it.OutlineColor = S.RainbowESP and GetRainbowColor(idx * (S.RainbowSpread or 0.14) + 0.5) or Color3.new(1, 1, 1)
+			it.FillColor = S.Rainbow and RainbowAt(idx * S.RainbowSpread) or col
+			it.OutlineColor = S.Rainbow and RainbowAt(idx * S.RainbowSpread + 0.5) or Color3.new(1, 1, 1)
 		elseif it:IsA("BillboardGui") and it:FindFirstChild("Txt") then
-			it.Txt.TextColor3 = S.RainbowESP and GetRainbowColor(idx * (S.RainbowSpread or 0.14)) or col
-		end
-	end
-end
-
-local function UpdateRainbowESP()
-	if not S.RainbowESP then return end
-	local baseCol = GetRainbowColor(0)
-	S.ESPColor = baseCol
-	FOVStroke.Color = baseCol
-
-	local idx = 0
-	for _, it in ipairs(ESPFolder:GetChildren()) do
-		if it:IsA("Highlight") and it.FillColor ~= Color3.fromRGB(0, 255, 130) then
-			idx += 1
-			local off = idx * (S.RainbowSpread or 0.14)
-			it.FillColor = GetRainbowColor(off)
-			it.OutlineColor = GetRainbowColor(off + 0.5)
-		elseif it:IsA("BillboardGui") and it:FindFirstChild("Txt") then
-			it.Txt.TextColor3 = GetRainbowColor(idx * (S.RainbowSpread or 0.14))
+			it.Txt.TextColor3 = S.Rainbow and RainbowAt(idx * S.RainbowSpread) or col
 		end
 	end
 end
@@ -284,6 +237,11 @@ end
 local function StepESP()
 	ResetPools()
 	if not S.ESP then return end
+	if S.Rainbow then
+		S.ESPColor = RainbowAt(0)
+		FOVStroke.Color = S.ESPColor
+	end
+
 	local cam = Workspace.CurrentCamera
 	local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 	if not cam then return end
@@ -293,7 +251,7 @@ local function StepESP()
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p ~= LocalPlayer and p.Character and not SameTeam(p, S.ESPTeam) then
 			idx += 1
-			local col = GetTargetColor(idx)
+			local col = ColorFor(idx)
 			local ch = p.Character
 			local hrp, hum, head = ch:FindFirstChild("HumanoidRootPart"), ch:FindFirstChildOfClass("Humanoid"), ch:FindFirstChild("Head")
 			if hum and hum.Health > 0 and (hrp or head) then
@@ -306,35 +264,34 @@ local function StepESP()
 					local w = h * 0.58
 					local x = sp.X - w * 0.5
 					if S.ESPBox then Box2D(x, tY, w, h, col) end
-					if S.ESPHPBar and hum.MaxHealth > 0 then HPBar2D(x - 7, tY, h, hum.Health / hum.MaxHealth) end
+					if S.ESPHP and hum.MaxHealth > 0 then HPBar2D(x - 7, tY, h, hum.Health / hum.MaxHealth) end
 					if S.ESPSkel then DrawSkel(cam, ch, col) end
 					if S.ESPTracers then Line2D(bot, Vector2.new(sp.X, bY), col, 1.5) end
 				end
 			end
 		end
 	end
-	for _, bb in ipairs(ESPFolder:GetChildren()) do
-		if bb:IsA("BillboardGui") and bb.Adornee then
-			local ch = bb.Adornee.Parent
+
+	local tIdx = 0
+	for _, it in ipairs(ESPFolder:GetChildren()) do
+		if it:IsA("Highlight") then
+			tIdx += 1
+			if S.Rainbow then
+				it.FillColor = RainbowAt(tIdx * S.RainbowSpread)
+				it.OutlineColor = RainbowAt(tIdx * S.RainbowSpread + 0.5)
+			end
+		elseif it:IsA("BillboardGui") and it.Adornee then
+			local ch = it.Adornee.Parent
 			local p = ch and Players:GetPlayerFromCharacter(ch)
-			local hum = ch and ch:FindFirstChildOfClass("Humanoid")
 			local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-			local lbl = bb:FindFirstChild("Txt")
-			if p and hum and lbl then
+			local lbl = it:FindFirstChild("Txt")
+			if p and lbl then
+				lbl.TextColor3 = ColorFor(tIdx)
 				local dStr = (S.ESPDist and myHRP and hrp) and (" [" .. math.floor((myHRP.Position - hrp.Position).Magnitude) .. "m]") or ""
-				local hStr = (S.ESPHPText and hum.MaxHealth > 0) and ("\nHP: " .. math.floor(hum.Health) .. "/" .. math.floor(hum.MaxHealth)) or ""
-				lbl.Text = (S.ESPName and p.DisplayName or "") .. dStr .. hStr
+				lbl.Text = (S.ESPName and p.DisplayName or "") .. dStr
 			end
 		end
 	end
-end
-
-local function Visible(cam, part, ch)
-	if not S.WallCheck then return true end
-	local rp = RaycastParams.new()
-	rp.FilterType = Enum.RaycastFilterType.Exclude
-	rp.FilterDescendantsInstances = { LocalPlayer.Character, ch }
-	return Workspace:Raycast(cam.CFrame.Position, part.Position - cam.CFrame.Position, rp) == nil
 end
 
 local function BestTarget(cam)
@@ -349,10 +306,7 @@ local function BestTarget(cam)
 				local sp, on = cam:WorldToViewportPoint(part.Position)
 				if on and sp.Z > 0 then
 					local d = (Vector2.new(sp.X, sp.Y) - ctr).Magnitude
-					if d <= maxD and Visible(cam, part, ch) then
-						maxD = d
-						best = part
-					end
+					if d <= maxD then maxD = d best = part end
 				end
 			end
 		end
@@ -360,7 +314,6 @@ local function BestTarget(cam)
 	return best
 end
 
-local LastTrig = 0
 local function StepCombat()
 	local cam = Workspace.CurrentCamera
 	if not cam then return end
@@ -373,28 +326,11 @@ local function StepCombat()
 		local t = BestTarget(cam)
 		if t then cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(cam.CFrame.Position, t.Position), math.clamp(S.AimSmooth, 0.03, 1)) end
 	end
-	if S.Trigger and (tick() - LastTrig) > 0.12 then
-		local ray = cam:ViewportPointToRay(cam.ViewportSize.X * 0.5, cam.ViewportSize.Y * 0.5)
-		local rp = RaycastParams.new()
-		rp.FilterType = Enum.RaycastFilterType.Exclude
-		rp.FilterDescendantsInstances = { LocalPlayer.Character }
-		local res = Workspace:Raycast(ray.Origin, ray.Direction * 500, rp)
-		local pl = res and res.Instance and Players:GetPlayerFromCharacter(res.Instance:FindFirstAncestorOfClass("Model"))
-		if pl and pl ~= LocalPlayer and not SameTeam(pl, S.TeamCheck) then
-			LastTrig = tick()
-			pcall(function()
-				if mouse1click then mouse1click() else
-					local tool = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Tool")
-					if tool then tool:Activate() end
-				end
-			end)
-		end
-	end
 	if S.Hitbox then
 		for _, p in ipairs(Players:GetPlayers()) do
 			if p ~= LocalPlayer and not SameTeam(p, S.TeamCheck) then
 				local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-				if hrp then pcall(function() hrp.Size = Vector3.one * S.HitboxSize hrp.Transparency = 0.7 hrp.Material = Enum.Material.Neon hrp.CanCollide = false end) end
+				if hrp then pcall(function() hrp.Size = Vector3.one * S.HitboxSize hrp.Transparency = 0.7 hrp.CanCollide = false end) end
 			end
 		end
 	end
@@ -435,45 +371,25 @@ local function SetFly(v)
 	FlyBG.P = 9e4
 end
 
-local Ang = 0
 RunService.Stepped:Connect(function()
 	local ch = LocalPlayer.Character
-	if not ch then return end
-	if S.Noclip or S.Fling then
+	if ch and (S.Noclip or S.Fling) then
 		for _, pt in ipairs(ch:GetDescendants()) do if pt:IsA("BasePart") then pt.CanCollide = false end end
-	end
-	if S.AntiFling then
-		for _, p in ipairs(Players:GetPlayers()) do
-			if p ~= LocalPlayer and p.Character then
-				for _, pt in ipairs(p.Character:GetDescendants()) do if pt:IsA("BasePart") then pt.CanCollide = false end end
-			end
-		end
 	end
 end)
 
-RunService.RenderStepped:Connect(function(dt)
+RunService.RenderStepped:Connect(function()
 	local ch = LocalPlayer.Character
 	local hum, hrp, cam = ch and ch:FindFirstChildOfClass("Humanoid"), ch and ch:FindFirstChild("HumanoidRootPart"), Workspace.CurrentCamera
 	if hum then
 		if S.Speed then hum.WalkSpeed = S.WalkSpeed end
 		if S.Jump then hum.UseJumpPower = true hum.JumpPower = S.JumpPower end
-		if S.BHop and hum.MoveDirection.Magnitude > 0 and hum.FloorMaterial ~= Enum.Material.Air then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
-		if S.TPWalk and hrp and hum.MoveDirection.Magnitude > 0 then hrp.CFrame += hum.MoveDirection.Unit * S.TPWalkSpeed * dt end
-	end
-	if S.Spin and hrp then hrp.CFrame *= CFrame.Angles(0, math.rad(S.SpinSpeed * 12) * dt, 0) end
-	if S.AntiVoid and hrp and hrp.Position.Y < -120 then hrp.CFrame = CFrame.new(hrp.Position.X, 60, hrp.Position.Z) hrp.AssemblyLinearVelocity = Vector3.zero end
-	if S.Orbit and hrp and S.Target and S.Target.Character then
-		local tHRP = S.Target.Character:FindFirstChild("HumanoidRootPart")
-		if tHRP then Ang += dt * 4 hrp.CFrame = CFrame.lookAt(tHRP.Position + Vector3.new(math.cos(Ang) * 6, 1.5, math.sin(Ang) * 6), tHRP.Position) end
 	end
 	if S.Fling and hrp then
 		hrp.AssemblyAngularVelocity = Vector3.new(0, 9999, 0)
 		local tHRP = S.Target and S.Target.Character and S.Target.Character:FindFirstChild("HumanoidRootPart")
 		if tHRP then hrp.CFrame = tHRP.CFrame end
 	end
-	if cam and S.FOVOn then cam.FieldOfView = S.FOV end
-	if S.Fullbright then Lighting.Brightness = 2 Lighting.ClockTime = 14 Lighting.GlobalShadows = false end
-	if S.NoFog then Lighting.FogEnd = 100000 end
 	if S.Fly and FlyBV and FlyBG and hrp and hum and cam then
 		local md = hum.MoveDirection
 		if md.Magnitude > 0 then
@@ -486,36 +402,95 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		FlyBG.CFrame = cam.CFrame
 	end
-	UpdateRainbowESP()
 	StepESP()
 	StepCombat()
 end)
 
-local Window = WindUI:CreateWindow({ Title = "BRAZILIAN EXPLOITS", Author = "NILLGHOST300", Theme = "Dark", Size = UDim2.fromOffset(540, 460) })
-local Loaded = false
+local Window = WindUI:CreateWindow({ Title = "BRAZILIAN EXPLOITS", Author = "NILLGHOST300", Theme = "Dark", Size = UDim2.fromOffset(520, 440) })
+local Built = false
 
 local function BuildHub()
-	if Loaded then return end
-	Loaded = true
+	if Built then return end
+	Built = true
 
-	local t1 = Window:Tab({ Title = "Movement", Icon = "zap" })
-	t1:Toggle({ Title = "WalkSpeed", Value = false, Callback = function(v) S.Speed = v end })
-	t1:Slider({ Title = "Speed", Min = 16, Max = 250, Default = 32, Rounding = 0, Callback = function(v) S.WalkSpeed = v end })
-	t1:Toggle({ Title = "JumpPower", Value = false, Callback = function(v) S.Jump = v end })
-	t1:Slider({ Title = "Jump", Min = 50, Max = 300, Default = 75, Rounding = 0, Callback = function(v) S.JumpPower = v end })
-	t1:Toggle({ Title = "Infinite Jump", Value = false, Callback = function(v) S.InfJump = v end })
-	t1:Toggle({ Title = "Bunny Hop", Value = false, Callback = function(v) S.BHop = v end })
-	t1:Toggle({ Title = "SpinBot", Value = false, Callback = function(v) S.Spin = v end })
+	local mTab = Window:Tab({ Title = "Movement", Icon = "zap" })
+	mTab:Toggle({ Title = "WalkSpeed", Value = false, Callback = function(v) S.Speed = v end })
+	mTab:Slider({ Title = "Speed", Min = 16, Max = 250, Default = 32, Rounding = 0, Callback = function(v) S.WalkSpeed = v end })
+	mTab:Toggle({ Title = "JumpPower", Value = false, Callback = function(v) S.Jump = v end })
+	mTab:Slider({ Title = "Jump", Min = 50, Max = 300, Default = 75, Rounding = 0, Callback = function(v) S.JumpPower = v end })
+	mTab:Toggle({ Title = "Infinite Jump", Value = false, Callback = function(v) S.InfJump = v end })
+	mTab:Toggle({ Title = "Fly (Mobile/PC)", Value = false, Callback = SetFly })
+	mTab:Slider({ Title = "Fly Speed", Min = 20, Max = 250, Default = 65, Rounding = 0, Callback = function(v) S.FlySpeed = v end })
+	mTab:Toggle({ Title = "Noclip", Value = false, Callback = function(v) S.Noclip = v end })
+	mTab:Toggle({ Title = "Click TP", Value = false, Callback = function(v) S.ClickTP = v end })
 
-	local t2 = Window:Tab({ Title = "Pro Movement", Icon = "feather" })
-	t2:Toggle({ Title = "Fly (Mobile/PC)", Value = false, Callback = SetFly })
-	t2:Slider({ Title = "Fly Speed", Min = 20, Max = 250, Default = 65, Rounding = 0, Callback = function(v) S.FlySpeed = v end })
-	t2:Toggle({ Title = "TPWalk", Value = false, Callback = function(v) S.TPWalk = v end })
-	t2:Toggle({ Title = "Noclip", Value = false, Callback = function(v) S.Noclip = v end })
-	t2:Toggle({ Title = "Click TP", Value = false, Callback = function(v) S.ClickTP = v end })
-	t2:Toggle({ Title = "Anti-Void", Value = false, Callback = function(v) S.AntiVoid = v end })
+	local cTab = Window:Tab({ Title = "Combat", Icon = "crosshair" })
+	cTab:Toggle({ Title = "Aimbot", Value = false, Callback = function(v) S.Aimbot = v end })
+	cTab:Dropdown({ Title = "Target Part", Values = { "Head", "HumanoidRootPart" }, Callback = function(v) S.AimPart = tostring(v) end })
+	cTab:Slider({ Title = "Smoothness", Min = 0.05, Max = 1, Default = 0.22, Rounding = 2, Callback = function(v) S.AimSmooth = v end })
+	cTab:Slider({ Title = "FOV Radius", Min = 40, Max = 350, Default = 140, Rounding = 0, Callback = function(v) S.AimFOV = v end })
+	cTab:Toggle({ Title = "Show FOV", Value = true, Callback = function(v) S.ShowFOV = v end })
+	cTab:Toggle({ Title = "Team Check", Value = true, Callback = function(v) S.TeamCheck = v end })
+	cTab:Toggle({ Title = "Hitbox Expander", Value = false, Callback = function(v) S.Hitbox = v end })
+	cTab:Slider({ Title = "Hitbox Size", Min = 4, Max = 30, Default = 10, Rounding = 0, Callback = function(v) S.HitboxSize = v end })
 
-	local t3 = Window:Tab({ Title = "Aimbot", Icon = "crosshair" })
-	t3:Toggle({ Title = "Aimbot", Value = false, Callback = function(v) S.Aimbot = v end })
-	t3:Dropdown({ Title = "Target Part", Values = { "Head", "HumanoidRootPart" }, Callback = function(v) S.AimPart = tostring(v) end })
-	t3:Slider({ Title = "Smoothness", Min = 0.05, Max = 1, Default = 0.22, Rounding = 2, Ca
+	local eTab = Window:Tab({ Title = "ESP", Icon = "scan" })
+	eTab:Toggle({ Title = "ESP Players", Value = false, Callback = function(v) S.ESP = v RebuildESP() if not v then ResetPools() end end })
+	eTab:Toggle({ Title = "Rainbow ESP", Value = false, Callback = function(v) S.Rainbow = v if not v then ApplyESPColor(S.SavedColor, false) end end })
+	eTab:Slider({ Title = "Rainbow Speed", Min = 0.1, Max = 3.0, Default = 0.9, Rounding = 2, Callback = function(v) S.RainbowSpeed = v end })
+	eTab:Toggle({ Title = "Skeleton", Value = false, Callback = function(v) S.ESPSkel = v end })
+	eTab:Toggle({ Title = "Health Bar", Value = true, Callback = function(v) S.ESPHP = v end })
+	eTab:Toggle({ Title = "2D Box", Value = false, Callback = function(v) S.ESPBox = v end })
+	eTab:Toggle({ Title = "Name", Value = true, Callback = function(v) S.ESPName = v RebuildESP() end })
+	eTab:Toggle({ Title = "Distance", Value = true, Callback = function(v) S.ESPDist = v RebuildESP() end })
+	eTab:Toggle({ Title = "Tracers", Value = false, Callback = function(v) S.ESPTracers = v end })
+	eTab:Toggle({ Title = "Team Check", Value = false, Callback = function(v) S.ESPTeam = v RebuildESP() end })
+	eTab:Dropdown({
+		Title = "ESP Color", Values = { "Red", "Cyan", "Green", "Purple", "White" },
+		Callback = function(c)
+			local m = { Red = Color3.fromRGB(255,45,85), Cyan = Color3.fromRGB(0,230,255), Green = Color3.fromRGB(0,255,110), Purple = Color3.fromRGB(175,65,255), White = Color3.new(1,1,1) }
+			if m[c] then ApplyESPColor(m[c], true) end
+		end
+	})
+
+	local pTab = Window:Tab({ Title = "Players & Misc", Icon = "users" })
+	local function PlrList()
+		local t = {}
+		for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer then table.insert(t, p.Name) end end
+		return #t > 0 and t or { "None" }
+	end
+	pTab:Dropdown({ Title = "Target Player", Values = PlrList(), Callback = function(v) S.Target = Players:FindFirstChild(tostring(v)) end })
+	pTab:Button({ Title = "TP to Player", Callback = function() local a, b = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart"), S.Target and S.Target.Character and S.Target.Character:FindFirstChild("HumanoidRootPart") if a and b then a.CFrame = b.CFrame * CFrame.new(0, 0, 3) end end })
+	pTab:Toggle({ Title = "Fling Player", Value = false, Callback = function(v) S.Fling = v end })
+	pTab:Toggle({ Title = "Anti-AFK", Value = true, Callback = function(v) S.AFK = v end })
+	pTab:Button({ Title = "Rejoin", Callback = function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer) end })
+	pTab:Button({
+		Title = "Server Hop",
+		Callback = function()
+			local ok, d = pcall(function() return HttpService:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100")) end)
+			if ok and d and d.data then
+				for _, s in ipairs(d.data) do
+					if s.id ~= game.JobId and s.playing < s.maxPlayers then TeleportService:TeleportToPlaceInstance(game.PlaceId, s.id, LocalPlayer) return end
+				end
+			end
+		end
+	})
+end
+
+if InGroup() then
+	BuildHub()
+else
+	local uTab = Window:Tab({ Title = "Unlock", Icon = "lock" })
+	uTab:Button({
+		Title = "Unlock all features",
+		Icon = "unlock",
+		Callback = function()
+			local ok, res = pcall(function() return GroupService:PromptJoinAsync(GROUP_ID) end)
+			if ok and (res == Enum.GroupMembershipStatus.Joined or res == Enum.GroupMembershipStatus.AlreadyMember) then BuildHub() end
+		end
+	})
+	task.spawn(function()
+		local ok, res = pcall(function() return GroupService:PromptJoinAsync(GROUP_ID) end)
+		if ok and (res == Enum.GroupMembershipStatus.Joined or res == Enum.GroupMembershipStatus.AlreadyMember) then BuildHub() end
+	end)
+end
